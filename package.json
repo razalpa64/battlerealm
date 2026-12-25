@@ -1,0 +1,22 @@
+{
+  "name": "marvel-battleworld-sovereign-realms",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MARVEL BATTLEWORLD: SOVEREIGN REALMS — open-source vertical-slice prototype (original-IP / private pre-license build).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "bench": "node tools/benchmark.js",
+    "test": "node tools/test.js",
+    "audit:assets": "node tools/asset-optimizer.js"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  },
+  "license": "SEE docs/LICENSE_NOTE.md (original IP; Marvel assets require separate rights)"
+}
