@@ -8,6 +8,7 @@
 //  - region is rebuilt on travel; only the active region exists in the scene
 //  - quality presets drive pixel ratio, shadow size/distance, fog distance, particle cap
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { optimizeVertexCache, computeACMR } from '../../vendor/meshopt.js';
 import { Terrain } from '../game/terrain.js';
 import { REGIONS } from '../game/world.js';
@@ -15,7 +16,7 @@ import { RNG } from '../core/rng.js';
 import { clamp, lerp, angleDiff } from '../core/mathx.js';
 import { buildHeroMesh, buildEnemyMesh, buildNPCMesh, buildShardMesh, poseHero, animateEnemyRig } from './characters.js';
 
-const std = (c, r = 0.85, m = 0, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...x });
+const std = (c, r = 0.85, m = 0, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, envMapIntensity: 0.45, ...x });
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const _q1 = new THREE.Quaternion();
 
@@ -152,6 +153,8 @@ export class Renderer {
     this.settings = settings || {};
     this.regionId = game.regionId;
     this.previewMode = false;
+    this._camInit = false; this._camYawS = 0; this._camPitchS = 0;
+    this._camTgtS = new THREE.Vector3(); this._camSnapped = false;
     this._snap = true;
     this._time = 0;
     this.flash = 0;
@@ -173,6 +176,11 @@ export class Renderer {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
+    // image-based lighting: without an environment map, high-metalness materials
+    // (Thor's steel/gold) render near-black. RoomEnvironment via PMREM fixes that.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(this.renderer), 0.04).texture;
+    pmrem.dispose();
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.3, 7000);
     this.camera.position.set(0, 8, 30);
 
@@ -1098,9 +1106,9 @@ export class Renderer {
 
     if (this.previewMode) {
       const a = t * 0.35;
-      _v1.set(hero.position.x + Math.sin(a) * 6.4, hero.position.y + 2.1, hero.position.z + Math.cos(a) * 6.4);
+      _v1.set(hero.position.x + Math.sin(a) * 4.6, hero.position.y + 1.75, hero.position.z + Math.cos(a) * 4.6);
       cam.position.lerp(_v1, 1 - Math.exp(-4 * dt));
-      cam.lookAt(hero.position.x, hero.position.y + 1.35, hero.position.z);
+      cam.lookAt(hero.position.x, hero.position.y + 1.15, hero.position.z);
       this._updateSun(hero.position);
       return;
     }
@@ -1127,23 +1135,60 @@ export class Renderer {
       this._updateSun(hero.position);
       return;
     }
-    // follow camera
+    // follow camera — smoothed view yaw/pitch, smoothed pivot with velocity
+    // look-ahead, terrain-aware pull-in, positional-only shake.
+    // Convention: camPitch > 0 = looking UP (aim above horizon); camera sits
+    // opposite the aim direction. (Previous build inverted this and pinned the
+    // camera below terrain against its clamp — see PERFORMANCE_LOG R12.)
     const yaw = game.camYaw, pitch = game.camPitch;
+    if (!this._camInit || this._snap) {
+      this._camYawS = yaw; this._camPitchS = pitch; this._camInit = true; this._camSnapped = true;
+      this._camTgtS.set(hero.position.x, hero.position.y + 1.55, hero.position.z);
+    }
+    this._camYawS += angleDiff(this._camYawS, yaw) * (1 - Math.exp(-16 * dt));
+    this._camPitchS = lerp(this._camPitchS, pitch, 1 - Math.exp(-18 * dt));
+    const hvx = hero.velocity.x || 0, hvz = hero.velocity.z || 0;
+    const hSpeed = Math.hypot(hvx, hvz);
+    _v2.set(hero.position.x, hero.position.y + 1.55, hero.position.z);
+    if (hSpeed > 0.5) {
+      const la = Math.min(1.1, hSpeed * 0.16);
+      _v2.x += (hvx / hSpeed) * la; _v2.z += (hvz / hSpeed) * la;
+    }
+    if (this._camSnapped) this._camTgtS.copy(_v2);
+    else this._camTgtS.lerp(_v2, 1 - Math.exp(-12 * dt));
     let dist = game.camDist * (this.burstT > 0 ? 0.82 : 1);
-    const cp = Math.cos(pitch), sp = Math.sin(pitch);
-    _v1.set(Math.sin(yaw) * cp, sp, Math.cos(yaw) * cp);           // aim forward
-    _v2.copy(hero.position); _v2.y += 1.7;
-    _v3.copy(_v2).addScaledVector(_v1, -dist);
-    const gy = this.terrain ? this.terrain.height(_v3.x, _v3.z) + 0.8 : 0;
-    if (_v3.y < gy) _v3.y = gy;
-    if (this._snap) cam.position.copy(_v3);
-    else cam.position.lerp(_v3, 1 - Math.exp(-11 * dt));
-    // shake (accessibility-scaled)
-    const shakeAmp = fx.getShake() * 0.32 * (this.game.config?.accessibility?.cameraShake ?? 1);
-    _v2.set(Math.sin(yaw), 0, Math.cos(yaw));
-    _v2.multiplyScalar(2.2); _v2.y += 1.5;
-    _v2.x += Math.sin(t * 47) * shakeAmp; _v2.y += Math.sin(t * 39 + 2) * shakeAmp; _v2.z += Math.cos(t * 43) * shakeAmp;
+    dist *= 1 + Math.min(0.22, hSpeed * 0.006);
+    const cp = Math.cos(this._camPitchS), sp = Math.sin(this._camPitchS);
+    const sy = Math.sin(this._camYawS), cy = Math.cos(this._camYawS);
+    const place = (d) => _v1.set(
+      this._camTgtS.x - sy * cp * d,
+      this._camTgtS.y - sp * d,
+      this._camTgtS.z - cy * cp * d);
+    place(dist);
+    const terr = this.terrain;
+    if (terr) {
+      let gy = terr.height(_v1.x, _v1.z) + 0.7;
+      let guard = 0;
+      while (_v1.y < gy && dist > game.camDist * 0.45 && guard++ < 6) { dist *= 0.82; place(dist); gy = terr.height(_v1.x, _v1.z) + 0.7; }
+      if (_v1.y < gy) _v1.y = gy;
+    }
+    if (this._snap || this._camSnapped) { cam.position.copy(_v1); this._camSnapped = false; }
+    else cam.position.lerp(_v1, 1 - Math.exp(-12 * dt));
+    // positional shake only (look target stays steady), accessibility-scaled
+    const shakeAmp = fx.getShake() * 0.10 * (this.game.config?.accessibility?.cameraShake ?? 1);
+    if (shakeAmp > 0.001) {
+      cam.position.x += Math.sin(t * 23.7) * shakeAmp;
+      cam.position.y += Math.sin(t * 19.3 + 2) * shakeAmp * 0.7;
+      cam.position.z += Math.cos(t * 27.1) * shakeAmp;
+    }
+    _v2.set(this._camTgtS.x + sy * cp * 2.2, this._camTgtS.y + sp * 2.2, this._camTgtS.z + cy * cp * 2.2);
     cam.lookAt(_v2);
+    // subtle FOV widen while flying
+    const targetFov = hero.flying ? 64 : 58;
+    if (Math.abs(cam.fov - targetFov) > 0.05) {
+      cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 3);
+      cam.updateProjectionMatrix();
+    }
     this._updateSun(hero.position);
   }
 

@@ -35,7 +35,7 @@ class Bot {
       const dx = target.position.x - h.position.x, dz = target.position.z - h.position.z;
       const dist = Math.hypot(dx, dz);
       g.camYaw = Math.atan2(dx, dz);
-      g.camPitch = 0.3;
+      g.camPitch = -0.18;
       if (dist > 6) this.set('KeyW', true);
       else this.set(Math.sin(g.time * 1.9) > 0 ? 'KeyA' : 'KeyD', true);
     } else {
