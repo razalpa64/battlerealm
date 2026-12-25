@@ -730,7 +730,7 @@ function botTick(dt) {
     const dx = target.position.x - h.position.x, dz = target.position.z - h.position.z;
     const dist = Math.hypot(dx, dz);
     game.camYaw = Math.atan2(dx, dz);
-    game.camPitch = 0.32;
+    game.camPitch = -0.18;
     if (dist > 7) botSetKey('KeyW', true);
     else { botSetKey(Math.sin(game.time * 1.7) > 0 ? 'KeyA' : 'KeyD', true); }
     if (dist < 3.5) botSetKey('KeyS', true);

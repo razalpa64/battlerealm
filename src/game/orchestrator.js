@@ -70,8 +70,8 @@ export class Game {
     this.hurtLock = 0;
     this.guarding = false;
     this.camYaw = Math.PI;      // facing north (-Z) toward the citadel
-    this.camPitch = 0.32;
-    this.camDist = 11;
+    this.camPitch = -0.18;
+    this.camDist = 8.5;
 
     // --- systems ---
     this.abilities = new AbilitySystem();
@@ -401,7 +401,7 @@ export class Game {
     const md = this.input.mouse || { dx: 0, dy: 0 };
     const mdx = md.dx || 0, mdy = md.dy || 0;
     if (this.input.beginFrame) this.input.beginFrame(this.time);
-    if (mdx || mdy) { this.camYaw -= mdx * 0.0026; this.camPitch = clamp(this.camPitch + mdy * 0.0022, 0.05, 1.25); }
+    if (mdx || mdy) { this.camYaw -= mdx * 0.0026; this.camPitch = clamp(this.camPitch - mdy * 0.0022, -1.05, 0.85); }
 
     this.fx.update(dtRaw);
     const dt = dtRaw * this.fx.getTimeScale();
@@ -486,7 +486,7 @@ export class Game {
     const moveVec = this._moveVec(fwd, right);
     const hasMove = moveVec.lengthSq() > 0.001;
     const speedCap = h.flying ? mv.airSpeed : (h.grounded ? mv.groundSpeed : mv.airSpeed);
-    const accel = (h.grounded ? mv.accel : mv.airAccel) / mv.mass;
+    const accel = (h.grounded ? mv.accel : mv.airAccel) / Math.sqrt(mv.mass) * (hasMove ? 1 : 2.3);
     const targetVx = moveVec.x * speedCap, targetVz = moveVec.z * speedCap;
 
     if (h.flying) {
@@ -528,13 +528,14 @@ export class Game {
     h.position.x = clamp(h.position.x, -half, half);
     h.position.z = clamp(h.position.z, -half, half);
 
-    // facing
-    if (hasMove) {
-      const target = Math.atan2(moveVec.x, moveVec.z);
-      h.facing += angleDiff(h.facing, target) * Math.min(1, dt * 10);
-    } else if (this.attackLock > 0) {
-      const target = Math.atan2(aimDir.x, aimDir.z);
-      h.facing += angleDiff(h.facing, target) * Math.min(1, dt * 14);
+    // facing — turn-rate limited so rotation reads grounded (heavy heroes turn slower)
+    if (hasMove || this.attackLock > 0) {
+      const src = hasMove ? moveVec : aimDir;
+      const target = Math.atan2(src.x, src.z);
+      const rate = (mv.turnRate || 10) * (this.attackLock > 0 ? 1.5 : 1);
+      const d = angleDiff(h.facing, target);
+      const maxStep = rate * dt;
+      h.facing += Math.abs(d) <= maxStep ? d : Math.sign(d) * maxStep;
     }
 
     // flight energy drain / forced landing

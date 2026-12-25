@@ -114,6 +114,8 @@ Two full passes, no heap growth trend → streaming lifecycle is leak-free at th
 | R9 | `thor_tempest` locked with no unlock path | Signature ultimate unusable | Auto-unlock at level 3 in `awardXP` |
 | R10 | FastNoiseLite port API mismatch (fields/`GetNoise2D`) | Terrain construction crash | Adapted terrain module to vendored API |
 | R11 | `computeACMR` returns `{acmr,…}` — call sites treated as number | Silent wrong reporting | Unwrapped `.acmr`; test now asserts real values |
+| R12 | Camera pitch convention inverted (mouse-down aimed up); default pitch 0.32 @ dist 11 put the camera *below* terrain, so the ground clamp pinned it at ground+0.8 and mouse-Y saturated. LookAt used raw yaw while position lagged (swimmy whip); shake jittered the target at ~7.5 Hz | Follow camera felt broken/messy | Convention flipped (mouse up = look up, pitch range −1.05…0.85, default −0.18); renderer now smooths yaw/pitch/position/pivot independently with velocity look-ahead; terrain handled by distance pull-in, not Y-clamp pinning; positional-only shake; camDist 11→8.5; flying FOV 58→64 |
+| R13 | Hero movement glide: accel÷mass made Hulk τ≈0.53 s both ways (no braking — ~3.4 m stop glide); exponential facing damp orbited sideways through turns | Ice-rink controls, worst on Hulk | accel÷√mass + brake ×2.3 with no input + accel retune (98/88/100) + turn-rate-limited facing (12/8.5/10 rad/s). Measured (Node harness): t(90% speed) Thor 0.23 s / Hulk 0.38 s / Red 0.32 s; stop 0.24–0.37 m |
 
 ## 5. Regression test results
 
