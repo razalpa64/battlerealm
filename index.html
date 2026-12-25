@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>MARVEL BATTLEWORLD — Sovereign Realms</title>
+<meta name="description" content="Original open-world superhero action RPG vertical slice — Thunderlands + Thor. Private prototype." />
+<link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<!-- screen-space FX overlays -->
+<div id="vignette"></div>
+<div id="burst-lines"></div>
+<div id="inversion-flash"></div>
+
+<!-- cinematic letterbox + subtitles -->
+<div class="letterbox" id="letterbox-top"></div>
+<div class="letterbox" id="letterbox-bottom"></div>
+<div id="subtitle"></div>
+<button id="cinematic-skip" class="hidden">Skip ▸▸</button>
+
+<div id="ui">
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden">
+    <div id="hud-top-left">
+      <div id="hero-nameplate">
+        <div id="hero-title">THOR</div>
+        <div id="hero-level">Lv 1</div>
+      </div>
+      <div class="bar-row"><span class="bar-label">HP</span><div class="bar hp-bar"><div class="bar-fill" id="hp-fill"></div></div><span class="bar-num" id="hp-num">100</span></div>
+      <div class="bar-row"><span class="bar-label" id="res-label">STORM</span><div class="bar res-bar"><div class="bar-fill" id="res-fill"></div></div><span class="bar-num" id="res-num">100</span></div>
+      <div class="bar-row slim"><span class="bar-label">STA</span><div class="bar sta-bar"><div class="bar-fill" id="sta-fill"></div></div></div>
+    </div>
+
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="176" height="176"></canvas>
+      <div id="region-label">THE THUNDERLANDS</div>
+      <div id="weather-label"></div>
+    </div>
+
+    <div id="objective-panel">
+      <div class="obj-head">◆ <span id="quest-title">A World of Many Skies</span></div>
+      <div id="objective-text">Reach the Storm Observatory</div>
+      <div id="objective-sub"></div>
+    </div>
+
+    <div id="boss-bar" class="hidden">
+      <div id="boss-name">ASTRAL COLOSSUS <span id="boss-phase">Phase I</span></div>
+      <div class="bar boss-hp"><div class="bar-fill" id="boss-fill"></div></div>
+    </div>
+
+    <div id="abilities"></div>
+    <div id="interact-prompt" class="hidden"></div>
+    <div id="perf-hud" class="hidden"></div>
+    <div id="toasts"></div>
+
+    <div id="hud-buttons">
+      <button id="btn-perf" title="Performance HUD (P)">📊</button>
+      <button id="btn-map-hud" title="World Map (M)">🗺</button>
+      <button id="btn-pause" title="Pause (Esc)">⏸</button>
+    </div>
+
+    <!-- touch controls -->
+    <div id="touch-controls" class="hidden">
+      <div id="joystick"><div id="joystick-knob"></div></div>
+      <div id="touch-buttons">
+        <button data-code="Mouse0" class="tbtn t-atk">ATK</button>
+        <button data-code="Mouse1" class="tbtn t-hvy">HVY</button>
+        <button data-code="Space" class="tbtn t-jump">JUMP</button>
+        <button data-code="ShiftLeft" class="tbtn t-dodge">DODGE</button>
+        <button data-code="KeyQ" class="tbtn t-a1">Q</button>
+        <button data-code="KeyR" class="tbtn t-a2">R</button>
+        <button data-code="KeyF" class="tbtn t-a3">F</button>
+        <button data-code="KeyC" class="tbtn t-a4">ULT</button>
+        <button data-code="KeyE" class="tbtn t-use">USE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MAIN MENU ============ -->
+  <div id="main-menu" class="screen">
+    <div class="menu-inner">
+      <div class="menu-eyebrow">SOVEREIGN REALMS</div>
+      <h1 class="game-title">MARVEL<br/>BATTLEWORLD</h1>
+      <div class="menu-sub">The Fracture of Battleworld — an original vertical slice</div>
+      <nav class="menu-buttons">
+        <button id="menu-new" class="menu-btn primary">New Story</button>
+        <button id="menu-continue" class="menu-btn">Continue</button>
+        <button id="menu-load" class="menu-btn">Load Game</button>
+        <button id="menu-hero" class="menu-btn">Hero Selection</button>
+        <button id="menu-map" class="menu-btn">World Map</button>
+        <button id="menu-gallery" class="menu-btn">Cinematic Gallery</button>
+        <button id="menu-progression" class="menu-btn">Character Progression</button>
+        <button id="menu-settings" class="menu-btn">Settings</button>
+        <button id="menu-benchmark" class="menu-btn">Performance Benchmark</button>
+        <button id="menu-credits" class="menu-btn">Credits</button>
+      </nav>
+      <div class="menu-foot">WASD move · Mouse look · LMB/RMB combat · Q/R/F/C abilities · E interact · Shift dodge · Space jump · M map · Esc pause<br/>
+      <span class="legal">Private prototype. Marvel characters/trademarks require licensing for public distribution; all art/code in this slice is original.</span></div>
+    </div>
+  </div>
+
+  <!-- ============ HERO SELECT ============ -->
+  <div id="hero-select" class="screen hidden">
+    <div class="panel hero-panel">
+      <h2>CHOOSE YOUR HERO</h2>
+      <p class="panel-sub">Each sovereign experiences the Fracture differently — a distinct campaign, movement model and power system.</p>
+      <div id="hero-cards"></div>
+      <div class="panel-row">
+        <button id="hero-back" class="menu-btn">Back</button>
+        <button id="hero-begin" class="menu-btn primary">Begin the Saga</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PAUSE ============ -->
+  <div id="pause-menu" class="screen hidden">
+    <div class="panel narrow">
+      <h2>PAUSED</h2>
+      <nav class="menu-buttons">
+        <button id="pause-resume" class="menu-btn primary">Resume</button>
+        <button id="pause-save" class="menu-btn">Save Game</button>
+        <button id="pause-map" class="menu-btn">World Map</button>
+        <button id="pause-progression" class="menu-btn">Progression</button>
+        <button id="pause-settings" class="menu-btn">Settings</button>
+        <button id="pause-quit" class="menu-btn">Save &amp; Main Menu</button>
+      </nav>
+      <div id="save-slots" class="hidden"></div>
+    </div>
+  </div>
+
+  <!-- ============ WORLD MAP ============ -->
+  <div id="map-overlay" class="screen hidden">
+    <div class="panel wide">
+      <h2>WORLD MAP — SIX SOVEREIGN REALMS</h2>
+      <p class="panel-sub">Travel between regions. Each realm is streamed independently; progress, quests and the Fracture follow you.</p>
+      <div id="region-cards"></div>
+      <button id="map-close" class="menu-btn">Close</button>
+    </div>
+  </div>
+
+  <!-- ============ PROGRESSION ============ -->
+  <div id="progression-panel" class="screen hidden">
+    <div class="panel wide">
+      <h2 id="prog-title">THOR — PROGRESSION</h2>
+      <div id="prog-body"></div>
+      <button id="prog-close" class="menu-btn">Close</button>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div id="settings-panel" class="screen hidden">
+    <div class="panel wide settings-panel">
+      <h2>SETTINGS</h2>
+      <div class="settings-grid">
+        <section>
+          <h3>Graphics</h3>
+          <label>Quality preset
+            <select id="set-preset"><option>Auto</option><option>Minimum</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select>
+          </label>
+          <label>Resolution scale <span id="set-resscale-val"></span><input type="range" id="set-resscale" min="0.5" max="1.25" step="0.05"/></label>
+          <label>Shadows
+            <select id="set-shadows"><option value="0">Off</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option><option value="4">Ultra</option></select>
+          </label>
+          <label>Epic effects quality
+            <select id="set-effects"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select>
+          </label>
+          <label>View distance <span id="set-viewdist-val"></span><input type="range" id="set-viewdist" min="300" max="2500" step="50"/></label>
+          <label>Vegetation density <span id="set-veg-val"></span><input type="range" id="set-veg" min="0.2" max="1" step="0.05"/></label>
+          <label>Max particles
+            <select id="set-particles"><option value="300">300</option><option value="800">800</option><option value="1500">1500</option><option value="3000">3000</option><option value="5000">5000</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="set-autoquality"/> Automatic quality (adaptive)</label>
+        </section>
+        <section>
+          <h3>Accessibility</h3>
+          <label class="check"><input type="checkbox" id="set-reducedflash"/> Reduced flashing</label>
+          <label class="check"><input type="checkbox" id="set-reducedmotion"/> Reduced motion (less shake)</label>
+          <label>Camera shake <span id="set-shake-val"></span><input type="range" id="set-shake" min="0" max="1.5" step="0.1"/></label>
+          <label>Subtitle size <span id="set-subsize-val"></span><input type="range" id="set-subsize" min="0.8" max="1.6" step="0.1"/></label>
+          <label>Color-vision assist
+            <select id="set-colorblind"><option value="none">None</option><option value="deuteranopia">Deuteranopia (orange HUD)</option><option value="tritanopia">Tritanopia (pink HUD)</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="set-contrast"/> High contrast indicators</label>
+        </section>
+        <section>
+          <h3>Audio</h3>
+          <label>Master <input type="range" id="set-vol-master" min="0" max="1" step="0.05"/></label>
+          <label>Music <input type="range" id="set-vol-music" min="0" max="1" step="0.05"/></label>
+          <label>Effects <input type="range" id="set-vol-sfx" min="0" max="1" step="0.05"/></label>
+          <label>Ambience <input type="range" id="set-vol-ambience" min="0" max="1" step="0.05"/></label>
+          <h3>Controls (click, then press a key)</h3>
+          <div id="keybindings"></div>
+        </section>
+      </div>
+      <div id="settings-note" class="panel-sub"></div>
+      <button id="settings-close" class="menu-btn">Close</button>
+    </div>
+  </div>
+
+  <!-- ============ LOAD GAME ============ -->
+  <div id="load-panel" class="screen hidden">
+    <div class="panel narrow">
+      <h2>LOAD GAME</h2>
+      <div id="load-slots"></div>
+      <button id="load-close" class="menu-btn">Back</button>
+    </div>
+  </div>
+
+  <!-- ============ CINEMATIC GALLERY ============ -->
+  <div id="gallery-panel" class="screen hidden">
+    <div class="panel narrow">
+      <h2>CINEMATIC GALLERY</h2>
+      <div id="gallery-list"></div>
+      <button id="gallery-close" class="menu-btn">Close</button>
+    </div>
+  </div>
+
+  <!-- ============ BENCHMARK ============ -->
+  <div id="benchmark-panel" class="screen hidden">
+    <div class="panel wide">
+      <h2>PERFORMANCE BENCHMARK</h2>
+      <p class="panel-sub">Runs six live scenarios (one per region) with a scripted hero for ~5 s each, measuring real frame times, FPS and draw calls on <b>this</b> hardware. Your current game is snapshotted and restored afterwards.</p>
+      <div id="bench-progress"></div>
+      <div id="bench-results"></div>
+      <div class="panel-row">
+        <button id="bench-run" class="menu-btn primary">Run Benchmark</button>
+        <button id="bench-close" class="menu-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ CREDITS ============ -->
+  <div id="credits-panel" class="screen hidden">
+    <div class="credits-scroll">
+      <h2>MARVEL BATTLEWORLD</h2>
+      <h3>SOVEREIGN REALMS</h3>
+      <p>An original open-world action RPG vertical slice</p>
+      <p class="credits-head">THE FRACTURE OF BATTLEWORLD</p>
+      <p>When the skies of six realms began to remember worlds that never were, three sovereigns answered the call — a god of thunder, a mountain of rage, and a general of living fire.</p>
+      <p class="credits-head">STORY &amp; DESIGN</p>
+      <p>Arena Agent Studio — narrative, systems and world building</p>
+      <p class="credits-head">ENGINEERING</p>
+      <p>Simulation core, combat, AI, navigation &amp; progression</p>
+      <p>Real-time cinematic direction and anime VFX systems</p>
+      <p class="credits-head">OPEN TECHNOLOGY</p>
+      <p>FastNoiseLite · meshoptimizer · Three.js</p>
+      <p class="credits-head">REGIONS</p>
+      <p>The Thunderlands · The Savage Expanse · The Crimson Wastes</p>
+      <p>The Neon Convergence · The Hollow Reach · The Convergence</p>
+      <p class="credits-head">LEGAL NOTE</p>
+      <p>Private pre-license prototype. All code, art and writing in this build are original. Marvel characters, trademarks and likenesses require separate rights for any public distribution.</p>
+      <button id="credits-close" class="menu-btn">Close Credits</button>
+    </div>
+  </div>
+
+  <!-- ============ VICTORY / DEFEAT ============ -->
+  <div id="victory-screen" class="screen hidden">
+    <div class="panel narrow victory-panel">
+      <div class="menu-eyebrow">THE LAST HORIZON</div>
+      <h2 id="victory-title">THE STABILIZED CROWN</h2>
+      <p id="victory-text"></p>
+      <div id="victory-stats"></div>
+      <nav class="menu-buttons">
+        <button id="victory-explore" class="menu-btn primary">Keep Exploring</button>
+        <button id="victory-map" class="menu-btn">World Map</button>
+        <button id="victory-menu" class="menu-btn">Main Menu</button>
+      </nav>
+    </div>
+  </div>
+
+  <div id="defeat-screen" class="screen hidden">
+    <div class="panel narrow">
+      <h2>THE REALM REMEMBERS</h2>
+      <p>You fall… but Battleworld is not finished with you.</p>
+      <nav class="menu-buttons">
+        <button id="defeat-respawn" class="menu-btn primary">Return at Checkpoint</button>
+        <button id="defeat-menu" class="menu-btn">Main Menu</button>
+      </nav>
+    </div>
+  </div>
+
+  <div id="fade"></div>
+  <div id="loading-label" class="hidden">ENTERING THE THUNDERLANDS…</div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store
+.cache/
+coverage/
+# Keep editable Blender source and optimized exports out of the runtime bundle
+assets_src/
+profiles_local.json
+# Generated benchmark/asset reports (regenerate with npm run bench / audit:assets —
+# canonical measured numbers live in PERFORMANCE_LOG.md; JSON is a local artifact)
+benchmark-results.json
+asset-optimizer-results.json
+# Node-test save artifacts (browser build uses localStorage)
+.saves/
